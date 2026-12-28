@@ -1,1 +1,0 @@
-import{startStreet}from'/assets/street-2.js';window.s=await startStreet(document.getElementById('c'),{still:true});document.title='ready'
