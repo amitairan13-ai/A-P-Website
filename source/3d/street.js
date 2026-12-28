@@ -271,25 +271,29 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.02; // keeps the brand colours true
   const lite = !still && (window.innerWidth <= 820 || (navigator.hardwareConcurrency || 8) <= 4);
-  let ratio = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2);
+  let ratio = Math.min(window.devicePixelRatio || 1, still ? 2 : lite ? 1.25 : 1.5);
 
-  const scene = new Scene(); scene.fog = new Fog(0x8d8dba, 30, 78);
+  const scene = new Scene(); scene.fog = new Fog(0x8d8dba, 38, 90);
   // dusk sky, also used as the light that every surface reflects
   const sky = new Mesh(new SphereGeometry(90, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 d; void main(){ float h = d.y; vec3 c = mix(vec3(0.94, 0.42, 0.27), vec3(0.36, 0.27, 0.52), smoothstep(-0.04, 0.10, h)); c = mix(c, vec3(0.055, 0.105, 0.29), smoothstep(0.02, 0.19, h)); c = mix(c, vec3(0.006, 0.022, 0.09), smoothstep(0.2, 0.6, h)); gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }));
-  const pm = new PMREMGenerator(renderer), skyScene = new Scene(); skyScene.add(sky); scene.environment = pm.fromScene(skyScene, 0.05).texture; scene.environmentIntensity = 0.75; pm.dispose(); scene.add(sky);
+  // HDR light map: the dusk sky plus light panels many times brighter than white (sunset, shop fronts, moon),
+  // baked once into the image that lights every surface. It replaces three live lamps, which is much cheaper.
+  const pm = new PMREMGenerator(renderer), probe = new Scene(), panel = (c, k, w, h, x, y, z) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), side: DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); probe.add(m); };
+  probe.add(sky); panel(0xff8a4c, 9, 26, 7, -34, 5, -22); panel(0xffc27a, 7, 14, 5, 6, 7, 26); panel(0xffc27a, 6, 10, 4, -20, 9, 20); panel(0x9fc0ff, 5, 9, 9, 24, 30, 10);
+  scene.environment = pm.fromScene(probe, 0.04, 0.1, 200).texture; scene.environmentIntensity = 0.62; pm.dispose(); scene.add(sky);
 
-  scene.add(new HemisphereLight(0x8fa6e8, 0x4a4058, 1.0));
+  scene.add(new HemisphereLight(0x8fa6e8, 0x4a4058, 0.75));
   const sun = new DirectionalLight(0xffb48a, 1.5); sun.position.set(-13, 12, 13); sun.castShadow = true;
   sun.shadow.mapSize.set(lite ? 1024 : 2048, 1024); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 12, bottom: -10, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
   const city = new Group(); scene.add(city);
   const G = new Kit();
-  G.box(0x6c7597, 120, 0.1, 60, 0, -0.2, -12).box(0xa7aec6, 120, 0.12, 2.1, 0, -0.1, 2.3).box(0xa7aec6, 120, 0.12, 6, 0, -0.1, 10.8);
+  G.box(0x6c7597, 120, 0.1, 60, 0, -0.2, -12).box(0xa7aec6, 120, 0.12, 2.1, 0, -0.1, 2.3).box(0xa7aec6, 120, 0.12, 60, 0, -0.1, 37.8);
   for (let i = -30; i < 30; i++) G.box(C.dash, 0.9, 0.02, 0.1, i * 2, -0.065, 5.6);
 
   // wet road: stone texture and grain, with a live mirror image of the street on top
@@ -312,20 +316,22 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
 
   // procedural instances: a skyline with lit windows, trees made of leaves, a string of bulbs
   const M4 = new Matrix4(), Q = new Quaternion(), E = new Euler(), rand = rng(77);
-  const inst = (geo, mat, list, shadow) => { const m = new InstancedMesh(geo, mat, list.length); list.forEach(([x, y, z, sx, sy, sz, c, ry = 0, rx = 0], i) => { m.setMatrixAt(i, M4.compose(new Vector3(x, y, z), Q.setFromEuler(E.set(rx, ry, 0)), new Vector3(sx, sy, sz))); m.setColorAt(i, new Color(c)); }); m.castShadow = !!shadow; city.add(m); return m; };
+  const far = new Group(), stars = new Group(); city.add(far); scene.add(stars); // these slide slower than the street: parallax
+  const inst = (geo, mat, list, shadow, to = city) => { const m = new InstancedMesh(geo, mat, list.length); list.forEach(([x, y, z, sx, sy, sz, c, ry = 0, rx = 0], i) => { m.setMatrixAt(i, M4.compose(new Vector3(x, y, z), Q.setFromEuler(E.set(rx, ry, 0)), new Vector3(sx, sy, sz))); m.setColorAt(i, new Color(c)); }); m.castShadow = !!shadow; to.add(m); return m; };
   const towers = [], panes = [];
   for (let i = 0; i < 26; i++) {
     const h = 3.4 + ((i * 37) % 11) * 0.62, x = -34 + i * 2.75, z = -9 - ((i * 13) % 5); towers.push([x, h / 2 - 0.1, z, 2.5, h, 2.5, [0x5d6796, 0x6a72a3, 0x535d8b][i % 3]]);
     for (let r = 0; r < Math.floor(h / 0.62) - 1; r++) for (let c = 0; c < 4; c++) if (rand() > 0.52) panes.push([x - 0.84 + c * 0.56, 0.7 + r * 0.62, z + 1.27, 0.26, 0.32, 1, rand() > 0.25 ? 0xffc27a : 0xbfe3ff]);
   }
-  inst(BOX, new MeshStandardMaterial({ normalMap: T.plasterN, roughness: 0.9 }), towers);
-  const paneMat = new MeshBasicMaterial(); paneMat.color.setScalar(0.95); inst(new PlaneGeometry(1, 1), paneMat, panes);
+  inst(BOX, new MeshStandardMaterial({ normalMap: T.plasterN, roughness: 0.9 }), towers, false, far);
+  const paneMat = new MeshBasicMaterial(); paneMat.color.setScalar(0.95); inst(new PlaneGeometry(1, 1), paneMat, panes, false, far);
+  const starMat = new MeshBasicMaterial({ fog: false }); inst(new PlaneGeometry(1, 1), starMat, Array.from({ length: 110 }, () => { const q = 0.05 + rand() * 0.1; return [-52 + rand() * 104, 15 + rand() * 24, -46, q, q, 1, rand() > 0.5 ? 0xffffff : 0xb9ccff]; }), false, stars);
   const leaves = [];
   [[-14.6, 2.3, 1], [-6.05, 2.6, 0.9], [6.05, 2.6, 0.95], [12.9, 1.6, 1.1], [-17, 0, 1.4], [15.4, -1, 1.5], [-9.4, 9.6, 1], [3, 9.9, 1.1], [10, 9.6, 0.9]].forEach(([x, z, k]) => {
     G.rod(C.trunk, 0.07 * k, 1.1 * k, x, 0.5 * k, z);
     for (let i = 0; i < (lite ? 90 : 170); i++) { const u = rand() * 2 - 1, a = rand() * 6.283, q = Math.sqrt(1 - u * u), rad = (0.62 + rand() * 0.38) * 0.66 * k; leaves.push([x + q * Math.cos(a) * rad, 1.45 * k + u * rad * 1.1, z + q * Math.sin(a) * rad, 0.15 * k, 0.05 * k, 0.1 * k, [0x3f9b57, 0x58b16b, 0x2f8450, 0x7cc06a][(rand() * 4) | 0], rand() * 6, rand() * 6]); }
   });
-  inst(new IcosahedronGeometry(1, 0), soft({}), leaves, true);
+  inst(new IcosahedronGeometry(1, 0), soft({}), leaves, true).layers.set(1); // layer 1 is left out of the road mirror
   const lampX = [-12.1, 0, 12.0], glow = new Kit(), bulbs = [];
   lampX.forEach((x) => { G.rod(C.black, 0.05, 3.6, x, 1.8, 3.1).box(C.black, 0.05, 0.05, 0.8, x, 3.6, 3.45).box(C.black, 0.24, 0.06, 0.4, x, 3.57, 3.75); glow.box(0xffd9a0, 0.18, 0.05, 0.32, x, 3.52, 3.75); });
   let prev = null;
@@ -337,13 +343,14 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
   const beam = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { time: { value: 0 }, tP: { value: T.pool } },
     vertexShader: 'varying vec3 vN, vV, vP; varying float h; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - w.xyz; h = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: 'uniform float time; uniform sampler2D tP; varying vec3 vN, vV, vP; varying float h; void main(){ float rim = pow(clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.4); float dust = 0.55 + 0.9 * texture2D(tP, vP.xy * vec2(0.14, 0.1) + vec2(time * 0.012, time * 0.006)).r; gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * rim * pow(h, 1.5) * dust * 0.62, 1.0); }' });
-  const cone = new ConeGeometry(1.5, 3.55, 40, 1, true); lampX.forEach((x) => { const m = new Mesh(cone, beam); m.position.set(x, 1.75, 3.75); m.renderOrder = 3; city.add(m); const l = new PointLight(0xffc27a, 13, 8, 2); l.position.set(x, 3.2, 3.8); city.add(l); });
+  const spot = new PlaneGeometry(6, 5), poolMat = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vUv; void main(){ float d = 1.0 - clamp(length(vUv - 0.5) * 2.0, 0.0, 1.0); gl_FragColor = vec4(vec3(1.0, 0.66, 0.34) * d * d * 0.5, 1.0); }' });
+  const cone = new ConeGeometry(1.5, 3.55, 40, 1, true); lampX.forEach((x) => { const m = new Mesh(cone, beam); m.position.set(x, 1.75, 3.75); m.renderOrder = 3; m.layers.set(1); city.add(m); const pool = new Mesh(spot, poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.035, 3.4); pool.renderOrder = 2; pool.layers.set(1); city.add(pool); });
 
   const kinds = { fbos: [cafe, -9.05], retail: [shop, -3.05], pg: [pg, 3.05], dorm: [dorm, 9.05] };
   const blocks = {}, hits = [];
   for (const [id, [make, x]] of Object.entries(kinds)) {
     const b = make(); b.id = id; b.x = x; b.lift = 0; b.group.position.set(x, 0, -0.2); city.add(b.group); blocks[id] = b;
-    const inner = new PointLight({ fbos: 0xffb070, retail: 0xffdcae, pg: 0xffd6a0, dorm: 0xd8f4ff }[id], { fbos: 7, retail: 11, pg: 13, dorm: 15 }[id], 10, 1.6); inner.position.set(x, b.h * 0.5, 2.7); city.add(inner);
+    const inner = new PointLight({ fbos: 0xffb070, retail: 0xffdcae, pg: 0xffd6a0, dorm: 0xd8f4ff }[id], { fbos: 7, retail: 11, pg: 13, dorm: 11 }[id], 10, 1.6); inner.position.set(x, b.h * 0.5, 2.7); city.add(inner);
     const h = new Mesh(new BoxGeometry(b.w + 0.4, b.h + 0.6, 3.4), new MeshBasicMaterial({ visible: false })); h.position.set(x, b.h / 2, 0); h.userData.id = id; city.add(h); hits.push(h);
   }
   const people = [[0xf2b65a, 0x3d4b66, 1, -13, 2.0], [0x18a3a0, 0x14161a, -1, 6, 2.6], [0xd9002a, 0x3d4b66, 1, 1, 2.3], [0xffffff, 0x2b3a8c, -1, 13, 1.9]].map(([a, b, dir, x0, z]) => { const p = person(a, b); p.g.rotation.y = dir * Math.PI / 2; p.g.position.z = z; city.add(p.g); return { ...p, dir, x0, z }; });
@@ -361,16 +368,29 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
       void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.12); c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
         c += mix(vec3(-0.004, 0.004, 0.022), vec3(0.018, 0.006, -0.012), smoothstep(0.1, 0.8, l));
         c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 200.0; gl_FragColor = vec4(c, 1.0); }` }));
-  let view = null, W = 1, H = 1, scroll = 0, film = true;
-  const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); composer.setPixelRatio(ratio); composer.setSize(W, H); };
+  let view = null, W = 1, H = 1, film = true, count = 0;
+  const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); composer.setPixelRatio(ratio); composer.setSize(W, H); bloom.setSize(W * ratio * 0.5, H * ratio * 0.5); };
+  const order = [null, 'dorm', 'pg', 'retail', 'fbos'];
+  /** Where the camera stands and looks for one stop, for the current screen shape. */
+  function shot(id) {
+    const a = W / H, wide = a > 1.35, tall = a < 0.95;
+    if (!id) {
+      if (wide) return [new Vector3(-7.5, 6.6, Math.max(23, 45 / Math.pow(a, 0.72)) + 4), new Vector3(-0.4, 5.1, 0)];
+      if (tall) { const d = 19 / a; return [new Vector3(3.6, 6.4, d), new Vector3(6.4, d * 0.125, 0)]; }
+      return [new Vector3(1.4, 6.4, 33), new Vector3(5.2, 4.6, 0)];
+    }
+    const b = blocks[id];
+    if (tall) { const d = Math.max(14.6, b.h * 2.3) / a; return [new Vector3(b.x - 3.4, b.h * 0.42 + 2.6, d), new Vector3(b.x, d * 0.128, 0)]; }
+    const off = wide && W > 820 ? -3.6 : 0;
+    return [new Vector3(b.x - 4.2 + off * 0.6, b.h * 0.5 + 2.6, (wide ? 13.5 : 12.5) + b.h * (wide ? 0.75 : 0.95)), new Vector3(b.x + off, b.h * (wide ? 0.62 : 0.56), 0)];
+  }
+  let shots = [], trip = 0;
   function aim(jump) {
-    const a = W / H, wide = a > 1.35;
-    if (!view) {
-      if (wide) { const dist = Math.max(23, 45 / Math.pow(a, 0.72)); toPos.set(-7.5, 6.6, dist + 4); toLook.set(-0.4, 5.1, 0); }
-      else { toPos.set(1.4, 6.4, 30); toLook.set(6.0, 3.3, 0); }
-    } else {
-      const b = blocks[view], dist = (wide ? 13.5 : 10.5 / Math.min(1, a * 0.95)) + b.h * (wide ? 0.75 : 0.95), off = wide && W > 820 ? -3.6 : 0;
-      toPos.set(b.x - 4.2 + off * 0.6, b.h * 0.5 + 2.6, dist); toLook.set(b.x + off, b.h * (wide ? 0.62 : 0.5), 0);
+    shots = order.map(shot);
+    if (view) { const [p, l] = shot(view); toPos.copy(p); toLook.copy(l); }
+    else { // travel along the stops: rest at each one, then ease to the next with a small pull-back
+      const x = Math.min(order.length - 1.0001, Math.max(0, trip * (order.length - 1))), i = x | 0, f = Math.min(1, Math.max(0, (x - i - 0.22) / 0.56)), e = f * f * (3 - 2 * f);
+      toPos.lerpVectors(shots[i][0], shots[i + 1][0], e); toLook.lerpVectors(shots[i][1], shots[i + 1][1], e); toPos.z += Math.sin(Math.PI * e) * 2.2;
     }
     if (jump) { pos.copy(toPos); look.copy(toLook); }
   }
@@ -379,6 +399,8 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
     W = r.width; H = r.height; fit(); cam.aspect = W / H; cam.updateProjectionMatrix(); aim(true); if (!running) draw(0);
   }
 
+  renderer.shadowMap.autoUpdate = false; cam.layers.enable(1);
+  const reflect = mirror.onBeforeRender; mirror.onBeforeRender = function (...a) { if (still || count % (lite ? 3 : 2) === 0 || count < 3) reflect.apply(mirror, a); };
   let t = 4, last = 0, raf = 0, running = false, slow = 0, dead = false, hover = null;
   function draw(dt) {
     t += dt;
@@ -386,10 +408,11 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
     for (const p of people) { const x = p.x0 + p.dir * t * 0.55; p.g.position.x = ((((x + 17) % 34) + 34) % 34) - 17; p.walk(t + p.x0); }
     const ax = ((t * 2.4 + 12) % 46) - 23; auto.g.position.x = ax; auto.roll(-ax / 0.2); auto.g.position.y = -0.06 + Math.sin(t * 14) * 0.008;
     scoot.position.x = 23 - ((t * 3.6 + 6) % 46); scoot.position.y = -0.06;
-    const e = 1 - Math.exp(-dt * 3.2);
+    const e = 1 - Math.exp(-dt * 7);
     pos.lerp(toPos, e); look.lerp(toLook, e); sway.lerp(ptr, 1 - Math.exp(-dt * 4));
-    cam.position.set(pos.x + sway.x * 1.5 + Math.sin(t * 0.16) * 0.35, pos.y - sway.y * 0.7 + scroll * 3, pos.z - scroll * 2); cam.lookAt(look.x, look.y, look.z);
+    cam.position.set(pos.x + sway.x * 1.5 + Math.sin(t * 0.16) * 0.35, pos.y - sway.y * 0.7, pos.z); cam.lookAt(look.x, look.y, look.z); far.position.x = look.x * 0.16 + sway.x * 0.5; stars.position.x = look.x * 0.6 + sway.x;
     beam.uniforms.time.value = t;
+    count++; renderer.shadowMap.needsUpdate = still || count % (lite ? 4 : 2) === 0; // shadows and mirror do not need every frame
     if (film) composer.render(dt); else renderer.render(scene, cam);
   }
   const steps = [() => { ratio = Math.min(ratio, 1.25); fit(); }, () => { mirror.visible = false; }, () => { ratio = 1; fit(); }, () => { film = false; }, () => { sun.castShadow = false; }];
@@ -397,15 +420,15 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
     raf = requestAnimationFrame(frame);
     const dt = last ? (now - last) / 1000 : 0; last = now;
     // Slow device? Give up one effect at a time until it runs smoothly: sharpness, mirror, bloom, shadows.
-    if (!still && dt > 0.034) { if ((slow += dt > 0.2 ? 8 : 1) > 24) { slow = 0; const step = steps.shift(); if (step) step(); } } else if (slow > 0) slow -= 0.34;
+    if (!still && count > 12 && dt > 0.026) { if ((slow += dt > 0.2 ? 8 : dt > 0.045 ? 2 : 1) > 20) { slow = 0; const step = steps.shift(); if (step) step(); } } else if (slow > 0) slow -= 0.34;
     draw(Math.min(dt, 0.05));
   }
   const api = {
     play() { if (!running && !dead) { running = true; last = 0; raf = requestAnimationFrame(frame); } },
     pause() { running = false; cancelAnimationFrame(raf); },
-    focus(id) { view = blocks[id] ? id : null; aim(false); if (!running && !dead) { aim(true); draw(0); } },
-    setScroll(v) { scroll = v; },
-    snap(id, time) { view = blocks[id] ? id : null; t = time || t; aim(true); draw(0); },
+    /** 0 = whole street, 1 = last building. Driven by the page's scroll position. */
+    travel(v) { trip = v; aim(false); if (!running && !dead) { aim(true); draw(0); } },
+    snap(id, time) { view = blocks[id] ? id : null; t = time || t; aim(true); draw(0); draw(0); },
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
   };
   const ray = new Raycaster(), nd = new Vector2();
@@ -416,7 +439,9 @@ export async function startStreet(canvas, { onPick, onReady, onLost, still = fal
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); api.pause(); dead = true; if (onLost) onLost(); });
   canvas.addEventListener('webglcontextrestored', () => { dead = false; api.play(); if (onReady) onReady(); });
   if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas); else window.addEventListener('resize', resize);
-  resize(); aim(true); draw(0);
+  resize(); aim(true);
+  await renderer.compileAsync(scene, cam).catch(() => {}); // prepare everything first, so the first moving frame is smooth
+  draw(0);
   if (onReady) onReady();
   return api;
 }

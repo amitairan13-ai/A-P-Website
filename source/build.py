@@ -17,7 +17,7 @@ MAIL = f'<a href="mailto:{EMAIL}">{EMAIL}</a>'
 HEADER = f'''  <a class="skip" href="#main">Skip to content</a>
   <header class="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="/" aria-label="A&amp;P Infotech, home"><img src="/assets/logo.png" alt="A&amp;P Infotech Private Limited" width="135" height="47"></a>
+      <a class="brand" href="/" aria-label="A&amp;P Infotech, home"><img src="/assets/logo.webp" alt="A&amp;P Infotech Private Limited" width="135" height="47"></a>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu"><span></span><span></span><span></span></button>
       <nav id="nav-links" class="nav-links" aria-label="Main">
         <a href="/dormbook.html">DormBook</a>
@@ -34,7 +34,7 @@ FOOTER = f'''  <footer class="foot">
     <div class="wrap">
       <div class="foot-top">
         <div class="foot-brand">
-          <img src="/assets/logo-dark.png" alt="A&amp;P Infotech Private Limited" width="152" height="37" loading="lazy">
+          <img src="/assets/logo-dark.webp" alt="A&amp;P Infotech Private Limited" width="152" height="37" loading="lazy">
           <p>Billing and management software for hostels, PGs and shops across India.</p>
           <p>{MAIL}<br><a href="{INSTA}" rel="noopener">Instagram: @apinfotechsolution</a></p>
         </div>
@@ -89,11 +89,16 @@ def page(fname, title, desc, body, scripts=('main.js',), noindex=False, head='')
     with open(os.path.join(OUT, fname), 'w', encoding='utf-8') as f: f.write(html)
 
 def ext(url, label, cls='btn'): return f'<a class="{cls}" href="{url}" target="_blank" rel="noopener">{label}</a>'
-def devices(big, big_alt, small, small_alt, eager=False):
+def img(name, alt, cls='', eager=False, widths=(640, 1280), box=(1280, 800), sizes='(max-width: 820px) 92vw, 640px'):
+    """AVIF first, WebP for older browsers. width/height keep the space reserved, so nothing jumps."""
     load = 'fetchpriority="high"' if eager else 'loading="lazy"'
-    return f'''<div class="stage" data-3d><div class="rig">
-            <img class="dev laptop" src="/assets/shots/{big}.webp" alt="{big_alt}" width="1280" height="800" {load} decoding="async">
-            <img class="dev phone" src="/assets/shots/{small}.webp" alt="{small_alt}" width="585" height="1266" {load} decoding="async">
+    sets = {k: ', '.join(f'/assets/shots/{name}-{w}.{k} {w}w' for w in widths) for k in ('avif', 'webp')}
+    return (f'<picture><source type="image/avif" srcset="{sets["avif"]}" sizes="{sizes}">'
+            f'<img class="{cls}" src="/assets/shots/{name}-{widths[0]}.webp" srcset="{sets["webp"]}" sizes="{sizes}" alt="{alt}" width="{box[0]}" height="{box[1]}" {load} decoding="async"></picture>')
+def devices(big, big_alt, small, small_alt, eager=False):
+    return f'''<div class="stage"><div class="rig">
+            {img(big, big_alt, 'dev laptop', eager)}
+            {img(small, small_alt, 'dev phone', eager, (240, 420), (585, 1266), '(max-width: 820px) 26vw, 160px')}
           </div></div>'''
 def ticks(items): return '<ul class="ticks">' + ''.join(f'<li>{i}</li>' for i in items) + '</ul>'
 def groups(gs): return '<div class="groups">' + ''.join(f'<div><h3>{t}</h3>{ticks(i)}</div>' for t, i in gs) + '</div>'
@@ -121,8 +126,10 @@ CARDS = [('dorm', 'DormBook', 'Dormitories and short-stay hostels', '/dormbook.h
          ('pg', PG, 'PGs and hostels with monthly rent', '/apka-pg.html', 'See Apka PG'),
          ('retail', 'Retail Book', 'Clothing and textile shops', '/retail-book.html', 'See Retail Book'),
          ('fbos', 'FBOS', 'Cafés and restaurants, coming soon', '/fbos.html', 'About FBOS')]
-tabs = ''.join(f'<button type="button" class="tab t-{i}" data-view="{i}" aria-pressed="false"><b>{n}</b><span>{w}</span></button>' for i, n, w, *_ in CARDS)
-caps = ''.join(f'<div class="cap" data-cap="{i}" hidden><h2>{n}</h2><p>{w}.</p><a class="btn" href="{u}">{l}</a><button type="button" class="link" data-view="">Back to the street</button></div>' for i, n, w, u, l in CARDS)
+tabs = ''.join(f'<a class="tab t-{i}" href="{u}" data-stop="{k}"><b>{n}</b><span>{w}</span><i></i></a>' for k, (i, n, w, u, l) in enumerate(CARDS, 1))
+caps = ''.join(f'<div class="cap" data-cap="{k}"><h2>{n}</h2><p>{w}.</p><a class="btn" href="{u}">{l}</a></div>' for k, (i, n, w, u, l) in enumerate(CARDS, 1))
+def still(name): return f'<source media="{MEDIA[name]}" type="image/avif" srcset="/assets/street-{name}.avif"><source media="{MEDIA[name]}" srcset="/assets/street-{name}.webp">'
+MEDIA = {'m': '(max-width: 600px)', 't': '(max-width: 960px) and (orientation: portrait)', 'w': '(min-width: 1500px)'}
 
 FORM = f'''    <section id="contact" class="section">
       <div class="wrap contact-grid">
@@ -161,19 +168,21 @@ ORG = {'@context': 'https://schema.org', '@type': 'Organization', 'name': 'A&P I
 
 page('index.html', 'A&amp;P Infotech Solutions: software for hostels, PGs and shops in India',
  'DormBook for dormitories, Apka PG for monthly PGs, Retail Book for clothing shops. FBOS for cafés is coming soon. Made in India by A&amp;P Infotech.',
- f'''    <section class="hero" data-street>
-      <picture class="poster"><source media="(max-width: 600px)" srcset="/assets/street-m.webp"><source media="(max-width: 820px)" srcset="/assets/street-t.webp"><source media="(min-width: 1500px)" srcset="/assets/street-w.webp"><img src="/assets/street-d.webp" alt="A 3D street at dusk with a café, a clothing shop, a PG and a dormitory, lit up and cut open so you can see inside" width="1920" height="1097" fetchpriority="high"></picture>
-      <canvas id="street" aria-hidden="true"></canvas>
-      <div class="wrap hero-copy">
-        <div class="hero-main">
-          <h1>Software for the businesses on your street</h1>
-          <p class="lead">Billing, beds, rent and stock, run from one phone or computer. Made in India for dormitories, PGs and shops.</p>
-          <div class="actions"><a class="btn" href="#contact">Book a free demo</a><a class="btn btn-light" href="#products">See the products</a></div>
+ f'''    <section class="tour" data-street>
+      <div class="hero">
+        <picture class="poster">{still('m')}{still('t')}{still('w')}<source type="image/avif" srcset="/assets/street-d.avif"><img src="/assets/street-d.webp" alt="A 3D street at dusk with a café, a clothing shop, a PG and a dormitory, lit up and cut open so you can see inside" width="1920" height="1097" fetchpriority="high"></picture>
+        <canvas id="street" aria-hidden="true"></canvas>
+        <div class="wrap hero-copy">
+          <div class="hero-main">
+            <h1>Software for the businesses on your street</h1>
+            <p class="lead">Billing, beds, rent and stock, run from one phone or computer. Made in India for dormitories, PGs and shops.</p>
+            <div class="actions"><a class="btn" href="#contact">Book a free demo</a><a class="btn btn-light" href="#products">See the products</a></div>
+          </div>
+          {caps}
         </div>
-        {caps}
+        <nav class="hero-bar wrap" aria-label="Products">{tabs}</nav>
+        <button type="button" class="pause" id="street-pause" aria-pressed="false" hidden>Pause animation</button>
       </div>
-      <div class="hero-bar wrap" role="group" aria-label="Look inside a business">{tabs}</div>
-      <button type="button" class="pause" id="street-pause" aria-pressed="false" hidden>Pause animation</button>
     </section>
 
     <div id="products"></div>
@@ -221,10 +230,10 @@ def hero(cls, title, who, lead, actions, shot):
 '''
 def closing(text, product): return f'''    <section class="section closing"><div class="wrap soon-in"><h2>{text}</h2><a class="btn" href="/?product={product.replace(' ', '%20')}#contact">Book a free demo</a></div></section>
 '''
-def screen(src, alt, title, text): return f'''    <section class="section tint"><div class="wrap split"><div><h2>{title}</h2><p class="body-lg">{text}</p></div><img class="screen" src="/assets/shots/{src}.webp" alt="{alt}" width="1280" height="800" loading="lazy" decoding="async"></div></section>
+def screen(src, alt, title, text): return f'''    <section class="section tint"><div class="wrap split"><div><h2>{title}</h2><p class="body-lg">{text}</p></div>{img(src, alt, 'screen')}</div></section>
 '''
 page('dormbook.html', 'DormBook: dormitory and hostel management software | A&amp;P Infotech',
- 'Run a dormitory or short-stay hostel from one screen: beds, guests, payments and staff. Free up to 100 beds. Windows, Android and web.',
+ 'Run a dormitory or short-stay hostel from one screen: beds, guests, payments and staff. Free for 30 days. Windows, Android and web.',
  hero('p-dorm', 'DormBook', 'For dormitories and short-stay hostels', 'Beds, guests, payments and staff on one screen. Know what is free, who has paid and what the cash drawer should hold.', '<a class="btn" href="#download">Get DormBook</a><a class="btn btn-light" href="#pricing">See pricing</a>', DORM_SHOT)
  + f'''    <section id="download" class="section">
       <div class="wrap">
@@ -239,36 +248,12 @@ page('dormbook.html', 'DormBook: dormitory and hostel management software | A&am
     </section>
 ''' + screen('dormbook-checkin', 'DormBook check-in form with guest name, ID proof, bed, dates and rate', 'Check-in in one form', 'Guest, ID proof, bed, dates and rate, top to bottom. The free beds are already in the list with their price.')
  + '''    <section id="pricing" class="section">
-      <div class="wrap split">
-        <div>
-          <h2>Pay as your property grows</h2>
-          <div class="rules">
-            <div class="rule"><b>Free</b><span>up to 100 beds</span></div>
-            <div class="rule"><b>₹200</b><span>per extra 100 beds</span></div>
-            <div class="rule"><b>1%</b><span>commission per check-in when the nightly charge is ₹500 or less</span></div>
-            <div class="rule"><b>2%</b><span>commission per check-in when the nightly charge is above ₹500</span></div>
-          </div>
-        </div>
-        <form class="form-card calc" id="dorm-calc" novalidate aria-labelledby="calc-title">
-          <h3 id="calc-title">DormBook cost estimator</h3>
-          <label for="beds">Number of beds</label>
-          <input id="beds" name="beds" type="number" inputmode="numeric" min="0" max="100000" step="1" value="150">
-          <label for="rate">Nightly charge per bed (₹)</label>
-          <input id="rate" name="rate" type="number" inputmode="decimal" min="0" max="1000000" step="1" value="450">
-          <label for="checkins">Check-ins</label>
-          <input id="checkins" name="checkins" type="number" inputmode="numeric" min="0" max="10000000" step="1" value="300">
-          <p class="err" id="calc-err" role="alert" hidden></p>
-          <dl class="out" aria-live="polite">
-            <div><dt>Bed fee</dt><dd id="o-beds">—</dd></div>
-            <div><dt>Commission rate</dt><dd id="o-pct">—</dd></div>
-            <div><dt>Commission per check-in</dt><dd id="o-per">—</dd></div>
-            <div class="total"><dt>Commission for these check-ins</dt><dd id="o-comm">—</dd></div>
-          </dl>
-          <p class="fine">Estimate only. Bed fee counts each started block of 100 beds above the first 100. Commission is worked out on the nightly charge of each check-in.</p>
-        </form>
+      <div class="wrap price">
+        <div><h2>Free for 30 days</h2><p class="body-lg">Create your account and use every feature with your own beds and guests. When the 30 days end, ask us for the price for your property.</p></div>
+        <div class="actions"><a class="btn" href="''' + DORM_URL + '''" target="_blank" rel="noopener">Start the free trial</a><a class="btn btn-light" href="/?product=DormBook#contact">Ask for the price</a></div>
       </div>
     </section>
-''' + closing('See DormBook with your own floors and beds', 'DormBook'), scripts=('pricing.js', 'main.js'))
+''' + closing('See DormBook with your own floors and beds', 'DormBook'))
 
 page('apka-pg.html', 'Apka PG (आपका PG): PG and hostel rent management | A&amp;P Infotech',
  'Monthly rent, electricity, deposits, notice and move-out for PG owners in India. Manage one PG or several from a phone or computer.',
@@ -299,7 +284,7 @@ page('fbos.html', 'FBOS: café and restaurant billing, coming soon | A&amp;P Inf
         <div class="prod-copy"><h1>FBOS is coming soon</h1><p class="who">For cafés, bakeries and restaurants</p>
           <p class="lead">Billing at the counter, stock in the kitchen and the real cost of every plate, in one app that keeps working when the internet doesn’t. We are still building it.</p>
           <div class="actions"><a class="btn" href="/?product=FBOS#contact">Tell me when it launches</a><a class="btn btn-light" href="/#products">See what is live today</a></div></div>
-        <div class="mini"><img src="/assets/street-fbos.webp" alt="A 3D café with its shutter half down and a board that says coming soon" width="1000" height="800" fetchpriority="high"><canvas id="street" aria-hidden="true"></canvas></div>
+        <div class="mini"><picture><source type="image/avif" srcset="/assets/street-fbos.avif"><img src="/assets/street-fbos.webp" alt="A 3D café with its shutter half down and a board that says coming soon" width="992" height="794" fetchpriority="high"></picture><canvas id="street" aria-hidden="true"></canvas></div>
       </div>
       <button type="button" class="pause" id="street-pause" aria-pressed="false" hidden>Pause animation</button>
     </section>

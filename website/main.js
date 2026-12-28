@@ -35,7 +35,7 @@
       var bad = !name.value.trim() ? [name, 'Enter your full name.'] : !/^[6-9]\d{9}$/.test(digits) ? [mobile, 'Enter a 10-digit Indian mobile number.'] : null;
       [name, mobile].forEach(function (el) { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
       err.hidden = !bad;
-      if (bad) { err.textContent = bad[1]; bad[0].setAttribute('aria-invalid', 'true'); bad[0].setAttribute('aria-describedby', 'contact-err'); bad[0].focus(); return; }
+      if (bad) { err.textContent = bad[1]; bad[0].setAttribute('aria-invalid', 'true'); bad[0].setAttribute('aria-describedby', 'contact-err'); bad[0].focus(); if (!calm) { bad[0].classList.remove('shake'); void bad[0].offsetWidth; bad[0].classList.add('shake'); } return; }
       var biz = $('c-biz').value.trim(), msg = $('c-msg').value.trim();
       text = 'Full name: ' + name.value.trim() + '\nMobile: ' + digits + (biz ? '\nBusiness: ' + biz : '') + '\nProduct: ' + sel.value + (msg ? '\n\n' + msg : '');
       $('contact-ok').hidden = false;
@@ -48,79 +48,50 @@
     });
   });
 
-  part(function estimator() {
-    var form = $('dorm-calc');
-    if (!form || !window.dormbookEstimate) return;
-    var inr = function (n) { var d = Number.isInteger(n) ? 0 : 2; return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }); };
-    var LIMITS = { beds: 100000, rate: 1000000, checkins: 10000000 };
-    var calc = function () {
-      var v = {}, bad = null, err = $('calc-err');
-      Object.keys(LIMITS).forEach(function (f) { var raw = $(f).value.trim(), n = Number(raw); if (raw === '' || !isFinite(n) || n < 0 || n > LIMITS[f]) bad = bad || f; v[f] = n; });
-      err.hidden = !bad;
-      if (bad) { err.textContent = document.querySelector('label[for="' + bad + '"]').textContent + ': enter a number from 0 to ' + LIMITS[bad].toLocaleString('en-IN') + '.'; ['o-beds', 'o-pct', 'o-per', 'o-comm'].forEach(function (id) { $(id).textContent = '—'; }); return; }
-      var r = window.dormbookEstimate(Math.floor(v.beds), v.rate, Math.floor(v.checkins));
-      $('o-beds').textContent = r.bedFee === 0 ? 'Free' : inr(r.bedFee); $('o-pct').textContent = r.pct + '%'; $('o-per').textContent = inr(r.perCheckin); $('o-comm').textContent = inr(r.commission);
-    };
-    on(form, 'input', calc); on(form, 'submit', function (e) { e.preventDefault(); calc(); }); calc();
-  });
-
-  // Product screens turn in 3D as they pass up the page.
-  part(function screens() {
-    var items = all('[data-3d]');
-    if (calm || !items.length) return;
-    var queued = false, turn = function () {
-      queued = false;
-      var h = window.innerHeight;
-      items.forEach(function (el) {
-        var r = el.getBoundingClientRect();
-        if (r.bottom < -80 || r.top > h + 80) return;
-        var p = Math.max(-1, Math.min(1, (r.top + r.height / 2 - h / 2) / h));
-        el.style.setProperty('--ry', (-12 - p * 22).toFixed(2) + 'deg'); el.style.setProperty('--rx', (4 + p * 10).toFixed(2) + 'deg');
-      });
-    };
-    var ask = function () { if (!queued) { queued = true; requestAnimationFrame(turn); } };
-    on(window, 'scroll', ask, { passive: true }); on(window, 'resize', ask); turn();
-  });
-
   // The 3D street. The page is complete without it: a picture shows until (and unless) it is running.
   part(function street() {
     var box = document.querySelector('[data-street]'), canvas = $('street'), pause = $('street-pause');
     if (!box || !canvas) return;
-    var only = box.getAttribute('data-only'), buttons = all('[data-view]', box), caps = all('[data-cap]', box);
-    var api = null, visible = true, stopped = false, tour = 0, small = matchMedia('(max-width: 820px)');
-    var run = function () { if (!api) return; if (visible && !stopped && !document.hidden) api.play(); else api.pause(); };
-    var show = function (id) {
-      box.classList.toggle('looking', !!id);
-      buttons.forEach(function (b) { if (b.classList.contains('tab')) b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === id)); });
-      caps.forEach(function (c) { c.hidden = c.getAttribute('data-cap') !== id; });
-      if (api) api.focus(id || null);
-    };
-    var endTour = function () { clearInterval(tour); tour = 0; };
-    var go = function (id) {
-      endTour();
-      if (!api) { var c = document.querySelector('[data-cap="' + id + '"] a'); if (c) location.href = c.href; return; } // no 3D: the button is a plain link
-      if (small.matches && id && box.querySelector('.tab[data-view="' + id + '"]').getAttribute('aria-pressed') === 'true') { location.href = document.querySelector('[data-cap="' + id + '"] a').href; return; }
-      show(id);
-    };
-    buttons.forEach(function (b) { on(b, 'click', function () { go(b.getAttribute('data-view')); if (!b.getAttribute('data-view')) { var h = box.querySelector('.tab'); if (h) h.focus({ preventScroll: true }); } }); });
-    on(document, 'keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('looking')) go(''); });
-
+    var only = box.getAttribute('data-only'), tabs = all('[data-stop]', box), caps = all('[data-cap]', box);
     var save = navigator.connection && navigator.connection.saveData;
-    if (calm || save || !window.WebGLRenderingContext) return;
+    var able = !calm && !save && (function () { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (_) { return false; } })();
+    if (!able) { box.classList.add('flat'); return; } // no long scroll, and the product cards stay ordinary links
+    var api = null, visible = true, stopped = false, stops = tabs.length, now = -1, queued = false;
+    var run = function () { if (!api) return; if (visible && !stopped && !document.hidden) api.play(); else api.pause(); };
+    var length = function () { return Math.max(1, box.offsetHeight - window.innerHeight + 69); };
+    var top = function () { return box.getBoundingClientRect().top + window.scrollY - 69; };
+    var move = function () {
+      queued = false;
+      var p = Math.max(0, Math.min(1, (window.scrollY - top()) / length())), at = p * stops, stop = Math.round(at);
+      tabs.forEach(function (t, k) { t.lastElementChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, at - k)).toFixed(3) + ')'; });
+      if (stop !== now) {
+        now = stop;
+        box.classList.toggle('looking', stop > 0);
+        caps.forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-cap') === stop); });
+        tabs.forEach(function (t) { if (+t.getAttribute('data-stop') === stop) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
+      }
+      if (api) api.travel(p);
+    };
+    var go = function (k) { window.scrollTo({ top: top() + length() * k / stops, behavior: 'smooth' }); };
+    if (!only) {
+      on(window, 'scroll', function () { if (!queued) { queued = true; requestAnimationFrame(move); } }, { passive: true });
+      on(window, 'resize', move);
+      tabs.forEach(function (t) { on(t, 'click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; var k = +t.getAttribute('data-stop'); if (k === now) return; e.preventDefault(); go(k); }); }); // first tap visits the building, second opens its page
+      move();
+    }
     var start = function () {
-      import('/assets/street-1.js').then(function (m) {
-        return m.startStreet(canvas, { onPick: only ? null : go, onLost: function () { box.classList.remove('live'); }, onReady: function () { box.classList.add('live'); } });
+      import('/assets/street-2.js').then(function (m) {
+        return m.startStreet(canvas, { onPick: only ? null : function (id) { tabs.forEach(function (t) { if (t.classList.contains('t-' + id)) go(+t.getAttribute('data-stop')); }); }, onLost: function () { box.classList.remove('live'); }, onReady: function () { box.classList.add('live'); } });
       }).then(function (a) {
         api = a;
-        if (only) { api.snap(only); }
-        else if (small.matches) { var order = ['dorm', 'pg', 'retail', 'fbos'], i = -1; tour = setInterval(function () { if (!stopped && visible && !document.hidden) { i = (i + 1) % 4; show(order[i]); } }, 4500); }
+        if (only) api.snap(only); else move();
         pause.hidden = false;
-        on(pause, 'click', function () { stopped = !stopped; if (stopped) endTour(); pause.textContent = stopped ? 'Play animation' : 'Pause animation'; pause.setAttribute('aria-pressed', String(stopped)); run(); });
+        on(pause, 'click', function () { stopped = !stopped; pause.textContent = stopped ? 'Play animation' : 'Pause animation'; pause.setAttribute('aria-pressed', String(stopped)); run(); });
         on(document, 'visibilitychange', run);
-        if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; run(); }).observe(canvas);
-        on(window, 'scroll', function () { api.setScroll(Math.max(0, Math.min(1, window.scrollY / 700))); }, { passive: true });
+        // Stop drawing 3D once most of it has scrolled away, so the sections below get the whole phone to themselves.
+        if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[es.length - 1].intersectionRatio > 0.12; run(); }, { threshold: [0, 0.12, 0.2] }).observe(canvas);
         run();
-      }).catch(function () { box.classList.remove('live'); }); // no WebGL, slow driver, blocked file: keep the picture
+      }).catch(function () { box.classList.remove('live'); }); // slow driver or blocked file: keep the picture
     };
     var idle = function () { if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 1500 }); else setTimeout(start, 200); };
     if (document.readyState === 'complete') idle(); else on(window, 'load', idle);
