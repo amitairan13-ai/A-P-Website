@@ -1,7 +1,0 @@
-{
-  "name": "apwebsite-3d",
-  "private": true,
-  "scripts": { "build": "esbuild street.js --bundle --format=esm --minify --target=es2020 --legal-comments=inline --outfile=../../website/assets/street-2.js" },
-  "dependencies": { "three": "0.188.0" },
-  "devDependencies": { "esbuild": "0.28.2" }
-}

@@ -48,52 +48,63 @@
     });
   });
 
-  // The 3D street. The page is complete without it: a picture shows until (and unless) it is running.
-  part(function street() {
-    var box = document.querySelector('[data-street]'), canvas = $('street'), pause = $('street-pause');
-    if (!box || !canvas) return;
-    var only = box.getAttribute('data-only'), tabs = all('[data-stop]', box), caps = all('[data-cap]', box);
-    var save = navigator.connection && navigator.connection.saveData;
-    var able = !calm && !save && (function () { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (_) { return false; } })();
-    if (!able) { box.classList.add('flat'); return; } // no long scroll, and the product cards stay ordinary links
-    var api = null, visible = true, stopped = false, stops = tabs.length, now = -1, queued = false;
-    var run = function () { if (!api) return; if (visible && !stopped && !document.hidden) api.play(); else api.pause(); };
+  // The street follows the visitor's own clock: daylight from 6 am to 6 pm, lights on after that. clock.js sets it before the page shows.
+  part(function sky() {
+    var root = document.documentElement, button = $('sky'), busy = false;
+    if (!button) return;
+    var isDay = function () { return root.classList.contains('day'); };
+    var label = function () { button.textContent = isDay() ? 'See it at night' : 'See it by day'; };
+    var flip = function (day) {
+      if (busy || day === isDay()) return;
+      busy = true;
+      root.classList.add('both'); // lets the browser fetch the other set
+      var waiting = all('.view.on .by-' + (day ? 'day' : 'night') + ' img').map(function (i) { i.loading = 'eager'; return i.decode ? i.decode().catch(function () {}) : null; });
+      var done = false, go = function () {
+        if (done) return; done = true;
+        root.classList.toggle('day', day); root.classList.toggle('night', !day); label();
+        setTimeout(function () { root.classList.remove('both'); busy = false; }, calm ? 0 : 1500);
+      };
+      Promise.all(waiting).then(go, go);
+      setTimeout(go, 5000); // a slow connection never locks the button
+    };
+    label(); button.hidden = false;
+    on(button, 'click', function () { var day = !isDay(); try { sessionStorage.setItem('street', day ? 'day' : 'night'); } catch (_) { /* private window: it just isn't remembered */ } flip(day); });
+    setInterval(function () { var chosen = null; try { chosen = sessionStorage.getItem('street'); } catch (_) { chosen = null; } if (!chosen && !document.hidden) flip(window.streetIsDay()); }, 60000);
+  });
+
+  // The lights come on once the night picture has arrived.
+  part(function lamps() {
+    all('.lamps img').forEach(function (i) {
+      var lit = function () { setTimeout(function () { i.parentNode.classList.add('lit'); }, 450); };
+      if (i.complete && i.naturalWidth) lit(); else { on(i, 'load', lit); on(i, 'error', lit); }
+    });
+  });
+
+  // Scrolling the home page walks down the street, one building at a time. Without this the page is still complete.
+  part(function tour() {
+    var box = document.querySelector('[data-street]');
+    if (!box) return;
+    var tabs = all('[data-stop]', box), caps = all('[data-cap]', box), views = all('[data-view]', box);
+    if (calm || (navigator.connection && navigator.connection.saveData)) { box.classList.add('flat'); return; } // no long scroll; the cards stay ordinary links
+    var stops = tabs.length, now = -1, queued = false;
     var length = function () { return Math.max(1, box.offsetHeight - window.innerHeight + 69); };
     var top = function () { return box.getBoundingClientRect().top + window.scrollY - 69; };
     var move = function () {
       queued = false;
-      var p = Math.max(0, Math.min(1, (window.scrollY - top()) / length())), at = p * stops, stop = Math.round(at);
+      var at = Math.max(0, Math.min(1, (window.scrollY - top()) / length())) * stops, stop = Math.round(at);
       tabs.forEach(function (t, k) { t.lastElementChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, at - k)).toFixed(3) + ')'; });
-      if (stop !== now) {
-        now = stop;
-        box.classList.toggle('looking', stop > 0);
-        caps.forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-cap') === stop); });
-        tabs.forEach(function (t) { if (+t.getAttribute('data-stop') === stop) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
-      }
-      if (api) api.travel(p);
+      if (stop === now) return;
+      now = stop;
+      box.classList.toggle('looking', stop > 0);
+      views.forEach(function (v) { var k = +v.getAttribute('data-view'); v.classList.toggle('on', k === stop); v.classList.toggle('past', k < stop); });
+      caps.forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-cap') === stop); });
+      tabs.forEach(function (t) { if (+t.getAttribute('data-stop') === stop) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
     };
-    var go = function (k) { window.scrollTo({ top: top() + length() * k / stops, behavior: 'smooth' }); };
-    if (!only) {
-      on(window, 'scroll', function () { if (!queued) { queued = true; requestAnimationFrame(move); } }, { passive: true });
-      on(window, 'resize', move);
-      tabs.forEach(function (t) { on(t, 'click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; var k = +t.getAttribute('data-stop'); if (k === now) return; e.preventDefault(); go(k); }); }); // first tap visits the building, second opens its page
-      move();
-    }
-    var start = function () {
-      import('/assets/street-2.js').then(function (m) {
-        return m.startStreet(canvas, { onPick: only ? null : function (id) { tabs.forEach(function (t) { if (t.classList.contains('t-' + id)) go(+t.getAttribute('data-stop')); }); }, onLost: function () { box.classList.remove('live'); }, onReady: function () { box.classList.add('live'); } });
-      }).then(function (a) {
-        api = a;
-        if (only) api.snap(only); else move();
-        pause.hidden = false;
-        on(pause, 'click', function () { stopped = !stopped; pause.textContent = stopped ? 'Play animation' : 'Pause animation'; pause.setAttribute('aria-pressed', String(stopped)); run(); });
-        on(document, 'visibilitychange', run);
-        // Stop drawing 3D once most of it has scrolled away, so the sections below get the whole phone to themselves.
-        if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[es.length - 1].intersectionRatio > 0.12; run(); }, { threshold: [0, 0.12, 0.2] }).observe(canvas);
-        run();
-      }).catch(function () { box.classList.remove('live'); }); // slow driver or blocked file: keep the picture
-    };
-    var idle = function () { if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 1500 }); else setTimeout(start, 200); };
-    if (document.readyState === 'complete') idle(); else on(window, 'load', idle);
+    on(window, 'scroll', function () { if (!queued) { queued = true; requestAnimationFrame(move); } }, { passive: true });
+    on(window, 'resize', move);
+    tabs.forEach(function (t) { on(t, 'click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; var k = +t.getAttribute('data-stop'); if (k === now) return; e.preventDefault(); window.scrollTo({ top: top() + length() * k / stops, behavior: 'smooth' }); }); }); // first tap visits the building, second opens its page
+    move();
+    var near = function () { box.classList.add('ready'); }; // the close-ups load after the first picture is up
+    if (document.readyState === 'complete') near(); else on(window, 'load', near);
   });
 })();
