@@ -4,9 +4,10 @@ This repo holds only the company website. The products (DormBook, Apka PG, Retai
 
 ## Where things are
 - `source/build.py`: every page's words, links, email and app URLs. Change it, then run `python3 source/build.py website`. Never edit the `.html` files by hand.
-- `website/styles.css`, `website/main.js`, `website/clock.js`: written by hand. `clock.js` runs first and picks day (6 am to 6 pm on the visitor's clock) or night; a visitor's own choice lasts for that visit.
-- `source/street/`: the street, modelled in Blender. `render.py` makes one picture, `develop.py` cleans it, mixes the lamps and writes `website/assets/street/`. `/assets` is cached for 7 days, so after a change give the pictures new names in `develop.py` and in `pic()` in `build.py`.
-- `website/assets/street/`: five views (wide, dorm, pg, shop, cafe) by day and by night, plus the wide view with lamps off. `-l` is for wide screens, `-p` for upright ones. Only the set for the current time is downloaded.
+- Home page: the walk-in building. `website/walk.js` and `walk.css` (written by hand) move between outside, lobby and the four shops; `clock.js` runs first and picks day (6 am to 6 pm on the visitor's clock) or night. Shop words and links are in `places` in `walk.js`; the plain copy for visitors without JavaScript is in `build.py`.
+- `website/styles.css`, `website/main.js`: written by hand, for the product, contact and legal pages. The contact form lives on `contact.html`; old `/#contact` links are sent there.
+- `source/building/`: the headquarters, lobby and shops, modelled in Blender. `headquarters.py` and `inside.py` make one picture each, `develop.py` cleans it and writes `website/assets/building/`. `/assets` is cached for 7 days, so after a change give the pictures new names. Door positions in `walk.css` must match the pictures.
+- `website/assets/building/`: `-l` is for wide screens, `-p` for upright ones. Only the outside view has day and night.
 - `website/assets/shots/`: real app screens filled with made-up names. Never use real customer data.
 - `vercel.json`: output folder and security policy.
 
@@ -14,6 +15,7 @@ This repo holds only the company website. The products (DormBook, Apka PG, Retai
 - DormBook, Apka PG (आपका PG) and Retail Book are live. FBOS is coming soon: no price, trial or "live" claim for it.
 - DormBook: free for 30 days, then the owner quotes a price. The app is the source of truth for prices.
 - Animate only `transform` and `opacity`. Every image has width, height, AVIF and WebP; below the first screen it is lazy.
+- The headquarters is an illustration. Never describe it as the real office.
 - No invented customers, numbers, reviews or logos. List a feature only if the product has it.
 - The security policy blocks inline scripts, inline styles and files from other sites. Keep every file in `website/`.
 - The page must be complete with JavaScript off and with reduced motion. There is no live 3D on the site: it caused lag, so keep it that way.

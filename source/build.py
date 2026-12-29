@@ -24,8 +24,8 @@ HEADER = f'''  <a class="skip" href="#main">Skip to content</a>
         <a href="/apka-pg.html">{PG}</a>
         <a href="/retail-book.html">Retail Book</a>
         <a href="/fbos.html">FBOS</a>
-        <a href="/#about">About</a>
-        <a href="/#contact" class="btn btn-sm">Book a free demo</a>
+        <a href="/contact.html">About</a>
+        <a href="/contact.html#contact" class="btn btn-sm">Book a free demo</a>
       </nav>
     </div>
   </header>
@@ -40,7 +40,7 @@ FOOTER = f'''  <footer class="foot">
         </div>
         <div class="foot-cols">
           <div><h2>Products</h2><a href="/dormbook.html">DormBook</a><a href="/apka-pg.html">{PG}</a><a href="/retail-book.html">Retail Book</a><a href="/fbos.html">FBOS (coming soon)</a></div>
-          <div><h2>Company</h2><a href="/#about">About</a><a href="/#contact">Contact</a></div>
+          <div><h2>Company</h2><a href="/contact.html">About</a><a href="/contact.html#contact">Contact</a></div>
           <div><h2>Legal</h2><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of service</a><a href="/refund.html">Refund policy</a></div>
         </div>
       </div>
@@ -75,7 +75,6 @@ def page(fname, title, desc, body, scripts=('main.js',), noindex=False, head='')
 {tags}{head}  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/jakarta.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
-  <script src="/clock.js"></script>
 </head>
 <body>
 {HEADER}
@@ -108,37 +107,12 @@ DORM_SHOT = ('dormbook-today', 'DormBook on a computer: 83% of beds full, today�
 PG_SHOT = ('apka-pg-beds', 'Apka PG bed map on a computer: rooms, sharing type, rent per bed and who is in each bed', 'apka-pg-phone', 'Apka PG home screen on a phone with beds occupied, rent collected and dues')
 RB_SHOT = ('retail-billing', 'Retail Book billing screen: a saree, a kurta and a shirt scanned, with GST and the total to pay', 'retail-phone', 'Retail Book billing on a phone')
 
-# ── home ──────────────────────────────────────────────────────────────────
-def row(cls, pid, title, who, text, facts, shot, links):
-    return f'''    <section class="prod {cls}" id="{pid}">
-      <div class="wrap prod-in">
-        <div class="prod-copy">
-          <h2>{title}</h2>
-          <p class="who">{who}</p>
-          <p>{text}</p>
-          {ticks(facts)}
-          <div class="actions">{links}</div>
-        </div>
-        {devices(*shot)}
-      </div>
-    </section>
-'''
-CARDS = [('dorm', 'DormBook', 'Dormitories and short-stay hostels', '/dormbook.html', 'See DormBook'),
-         ('pg', PG, 'PGs and hostels with monthly rent', '/apka-pg.html', 'See Apka PG'),
-         ('retail', 'Retail Book', 'Clothing and textile shops', '/retail-book.html', 'See Retail Book'),
-         ('fbos', 'FBOS', 'Cafés and restaurants, coming soon', '/fbos.html', 'About FBOS')]
-SEEN = {'wide': 'A street with a café, a clothing shop, a PG and a dormitory', 'dorm': 'The DormBook dormitory, with bunk beds in the windows and a reception desk below', 'pg': 'The Apka PG house in red brick, with balconies and plants', 'shop': 'The Retail Book clothing shop, with dresses in the window under a striped awning', 'cafe': 'The FBOS café with its shutter half down and a board that says coming soon'}
-def pic(view, when, cls='', alt=''):
-    """One photo of the street. Upright screens get their own crop. The one for the other time of day is never downloaded."""
-    n, p = f'/assets/street/{view}-{when}', '(max-aspect-ratio: 1/1)'
-    w, h = (1920, 1200) if view == 'wide' else (1680, 1100)
-    kind = 'day' if when == 'day' else 'night'
-    return (f'<picture class="by-{kind} {cls}"><source media="{p}" type="image/avif" srcset="{n}-p.avif"><source media="{p}" srcset="{n}-p.webp"><source type="image/avif" srcset="{n}-l.avif">'
-            f'<img src="{n}-l.webp" alt="{alt}" width="{w}" height="{h}" loading="lazy" decoding="async"></picture>')
-def street(view): return pic(view, 'night', alt=SEEN[view] + ', at night with the lights on') + pic(view, 'day', alt=SEEN[view] + ', in daylight')
-SWITCH = '<button type="button" class="sky" id="sky" hidden></button>'
-tabs = ''.join(f'<a class="tab t-{i}" href="{u}" data-stop="{k}"><b>{n}</b><span>{w}</span><i></i></a>' for k, (i, n, w, u, l) in enumerate(CARDS, 1))
-caps = ''.join(f'<div class="cap" data-cap="{k}"><h2>{n}</h2><p>{w}.</p><a class="btn" href="{u}">{l}</a></div>' for k, (i, n, w, u, l) in enumerate(CARDS, 1))
+# ── home: the walk-in building. walk.js draws it; the plain text below is for visitors without JavaScript and for search engines ──
+SEEN = {'dorm': 'A dormitory room with bunk beds and the DormBook app on a big screen', 'pg': 'A PG room in red brick with the Apka PG app on a big screen', 'shop': 'A clothing shop with dresses and folded fabric, and the Retail Book app on a big screen', 'cafe': 'A café counter under a board that says FBOS, coming soon'}
+def room(view):
+    n, p = f'/assets/building/{view}', '(max-aspect-ratio: 1/1)'
+    return (f'<picture><source media="{p}" type="image/avif" srcset="{n}-p.avif"><source media="{p}" srcset="{n}-p.webp"><source type="image/avif" srcset="{n}-l.avif">'
+            f'<img src="{n}-l.webp" alt="{SEEN[view]}" width="1680" height="1100" fetchpriority="high"></picture>')
 FORM = f'''    <section id="contact" class="section">
       <div class="wrap contact-grid">
         <div>
@@ -174,48 +148,59 @@ FORM = f'''    <section id="contact" class="section">
 '''
 ORG = {'@context': 'https://schema.org', '@type': 'Organization', 'name': 'A&P Infotech Solutions Pvt. Ltd.', 'url': SITE + '/', 'logo': SITE + '/assets/logo.png', 'email': EMAIL, 'sameAs': [INSTA]}
 
-page('index.html', 'A&amp;P Infotech Solutions: software for hostels, PGs and shops in India',
- 'DormBook for dormitories, Apka PG for monthly PGs, Retail Book for clothing shops. FBOS for cafés is coming soon. Made in India by A&amp;P Infotech.',
- f'''    <section class="tour" data-street>
-      <div class="hero">
-        <div class="views">
-          <div class="view on" data-view="0">{pic('wide', 'dark')}{pic('wide', 'night', 'lamps', SEEN['wide'] + ', at night with the lights on')}{pic('wide', 'day', alt=SEEN['wide'] + ', in daylight')}</div>
-          {''.join(f'<div class="view near" data-view="{k}">{street(v)}</div>' for k, v in enumerate(('dorm', 'pg', 'shop', 'cafe'), 1))}
-        </div>
-        <div class="wrap hero-copy">
-          <div class="hero-main">
-            <h1>Software for the businesses on your street</h1>
-            <p class="lead">Billing, beds, rent and stock, run from one phone or computer. Made in India for dormitories, PGs and shops.</p>
-            <div class="actions"><a class="btn" href="#contact">Book a free demo</a><a class="btn btn-light" href="#products">See the products</a></div>
-          </div>
-          {caps}
-        </div>
-        <nav class="hero-bar wrap" aria-label="Products">{tabs}</nav>
-        {SWITCH}
-      </div>
-    </section>
+SHOPS = [('dormbook', '/dormbook.html', 'DormBook', 'Dormitory and short-stay hostel software: beds, guests, payments and staff on one screen.'),
+         ('apka-pg', '/apka-pg.html', PG, 'PG and hostel software for monthly rent, electricity, deposits, notice and move-out.'),
+         ('retail-book', '/retail-book.html', 'Retail Book', 'Barcode billing, GST, stock and khata for clothing and textile shops.'),
+         ('fbos', '/fbos.html', 'FBOS', 'Billing, kitchen stock and recipe costing for cafés and restaurants. Coming soon.')]
+HOME_TITLE = 'A&amp;P Infotech Solutions: software for hostels, PGs and shops in India'
+HOME_DESC = 'Walk into A&amp;P Infotech: DormBook for dormitories, Apka PG for monthly PGs, Retail Book for clothing shops. FBOS for cafés is coming soon.'
+home = f'''<!doctype html>
+<!-- Written by source/build.py. Change that file, then run: python3 source/build.py website -->
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{HOME_TITLE}</title>
+  <meta name="description" content="{HOME_DESC}">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="{SITE}/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="A&amp;P Infotech Solutions">
+  <meta property="og:title" content="{HOME_TITLE}">
+  <meta property="og:description" content="{HOME_DESC}">
+  <meta property="og:url" content="{SITE}/">
+  <meta property="og:image" content="{SITE}/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{json.dumps(ORG, ensure_ascii=False)}</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/walk.css">
+  <script src="/clock.js"></script>
+</head>
+<body data-place="outside">
+  <header>
+    <a class="logo" href="/" data-place="outside"><img src="/assets/logo.webp" width="135" height="47" alt="A&amp;P Infotech, back to the entrance"></a>
+    <nav aria-label="Main">{"".join(f'<a href="{u}" data-place="{k}">{n}</a>' for k, u, n, d in SHOPS)}<a href="/contact.html">About</a><a class="btn" href="/contact.html#contact">Book a free demo</a></nav>
+  </header>
+  <div id="world" aria-hidden="true"></div>
+  <main id="main"><div id="panel" tabindex="-1"><h1>Software for the businesses that keep India running</h1><p>DormBook, {PG} and Retail Book are open. FBOS is coming soon.</p></div></main>
+  <div id="doors" role="navigation" aria-label="Doors"></div>
+  <section class="plain">{"".join(f'<p><a href="{u}">{n}</a>: {d}</p>' for k, u, n, d in SHOPS)}
+    <p><a href="/contact.html">About and contact</a>, <a href="/privacy.html">Privacy policy</a>, <a href="/terms.html">Terms of service</a>, <a href="/refund.html">Refund policy</a></p></section>
+  <button id="sky" type="button" hidden></button>
+  <script src="/walk.js"></script>
+</body>
+</html>
+'''
+with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8') as f: f.write(home)
 
-    <div id="products"></div>
-''' + row('p-dorm', 'dormbook', 'DormBook', 'For dormitories and short-stay hostels', 'Guests stay a night or a week and beds change every day. DormBook shows which bed is free, who has paid and what the cash drawer should hold.',
-  ['Check in a guest with their ID proof and a bed', 'Take cash or UPI and give a GST bill or receipt', 'Give each staff member a login with only the permissions they need', 'Send the day-end report on WhatsApp'], DORM_SHOT,
-  '<a class="btn" href="/dormbook.html">See DormBook</a>' + ext(DORM_URL, 'Open the app', 'btn btn-light'))
- + row('p-pg flip', 'apka-pg', PG, 'For PGs and hostels with monthly rent', 'Rent, electricity, notice and deposits for tenants who stay for months. If you own five PGs, one login shows all five.',
-  ['See every room, its sharing type and rent on one bed map', 'Make the whole month’s bills together, electricity readings included', 'See who owes money and remind them on WhatsApp', 'Settle a move-out with the deposit refund worked out for you'], PG_SHOT,
-  '<a class="btn" href="/apka-pg.html">See Apka PG</a>' + ext(PG_URL, 'Open the app', 'btn btn-light'))
- + row('p-retail', 'retail-book', 'Retail Book', 'For clothing and textile shops', 'Scan the barcode and the GST bill is ready. Stock, udhaar and supplier bills stay in step with every sale.',
-  ['Bill sarees, ready-made sizes and fabric by the metre', 'Keep billing when the internet drops, then sync', 'Track udhaar in a khata for each customer', 'Handle returns, exchanges and credit notes'], RB_SHOT,
-  '<a class="btn" href="/retail-book.html">See Retail Book</a>' + ext(RETAIL_URL, 'Open the app', 'btn btn-light'))
- + f'''    <section class="soon" id="fbos">
-      <div class="wrap soon-in">
-        <div><h2>FBOS is coming soon</h2><p class="body-lg">Billing, kitchen stock and recipe costing for cafés, bakeries and restaurants. We are still building it.</p></div>
-        <a class="btn" href="#contact" data-product="FBOS">Tell me when it launches</a>
-      </div>
-    </section>
-
-    <section id="about" class="section">
+page('contact.html', 'About and contact | A&amp;P Infotech', 'A&amp;P Infotech Solutions is an Indian software company. Book a free demo of DormBook, Apka PG or Retail Book.',
+ f'''    <section id="about" class="section">
       <div class="wrap about">
         <div>
-          <h2>One company, one product for each kind of business</h2>
+          <h1>One company, one product for each kind of business</h1>
           <p class="body-lg">{CO} is an Indian software company. A dormitory, a PG and a saree shop do not work the same way, so we don’t sell them the same app.</p>
         </div>
         <dl class="rules-list">
@@ -226,21 +211,19 @@ page('index.html', 'A&amp;P Infotech Solutions: software for hostels, PGs and sh
         </dl>
       </div>
     </section>
-
-''' + FORM, head=f'  <script type="application/ld+json">{json.dumps(ORG, ensure_ascii=False)}</script>\n')
+''' + FORM)
 
 # ── product pages ─────────────────────────────────────────────────────────
 def scene_top(cls, view, title, who, lead, actions):
     return f'''    <section class="page-hero {cls}">
-      <div class="views"><div class="view on">{street(view)}</div></div>
-      <div class="wrap"><div class="page-card"><h1>{title}</h1><p class="who">{who}</p><p>{lead}</p><div class="actions">{actions}</div></div></div>
-      {SWITCH}
+      <div class="views">{room(view)}</div>
+      <div class="wrap"><div class="page-card"><a class="lobby" href="/#lobby">Back to the lobby</a><h1>{title}</h1><p class="who">{who}</p><p>{lead}</p><div class="actions">{actions}</div></div></div>
     </section>
 '''
 def hero(cls, view, title, who, lead, actions, shot):
     return scene_top(cls, view, title, who, lead, actions) + f'''    <section class="section show"><div class="wrap">{devices(*shot)}</div></section>
 '''
-def closing(text, product): return f'''    <section class="section closing"><div class="wrap soon-in"><h2>{text}</h2><a class="btn" href="/?product={product.replace(' ', '%20')}#contact">Book a free demo</a></div></section>
+def closing(text, product): return f'''    <section class="section closing"><div class="wrap soon-in"><h2>{text}</h2><a class="btn" href="/contact.html?product={product.replace(' ', '%20')}#contact">Book a free demo</a></div></section>
 '''
 def screen(src, alt, title, text): return f'''    <section class="section tint"><div class="wrap split"><div><h2>{title}</h2><p class="body-lg">{text}</p></div>{img(src, alt, 'screen')}</div></section>
 '''
@@ -262,14 +245,14 @@ page('dormbook.html', 'DormBook: dormitory and hostel management software | A&am
  + '''    <section id="pricing" class="section">
       <div class="wrap price">
         <div><h2>Free for 30 days</h2><p class="body-lg">Create your account and use every feature with your own beds and guests. When the 30 days end, ask us for the price for your property.</p></div>
-        <div class="actions"><a class="btn" href="''' + DORM_URL + '''" target="_blank" rel="noopener">Start the free trial</a><a class="btn btn-light" href="/?product=DormBook#contact">Ask for the price</a></div>
+        <div class="actions"><a class="btn" href="''' + DORM_URL + '''" target="_blank" rel="noopener">Start the free trial</a><a class="btn btn-light" href="/contact.html?product=DormBook#contact">Ask for the price</a></div>
       </div>
     </section>
 ''' + closing('See DormBook with your own floors and beds', 'DormBook'))
 
 page('apka-pg.html', 'Apka PG (आपका PG): PG and hostel rent management | A&amp;P Infotech',
  'Monthly rent, electricity, deposits, notice and move-out for PG owners in India. Manage one PG or several from a phone or computer.',
- hero('p-pg', 'pg', PG, 'For PGs and hostels with monthly rent', 'Rooms, rent, electricity, deposits and move-outs in one place. Run one PG or several from the same login.', ext(PG_URL + 'signup', 'Create your account') + '<a class="btn btn-light" href="/?product=Apka%20PG#contact">Book a free demo</a>', PG_SHOT)
+ hero('p-pg', 'pg', PG, 'For PGs and hostels with monthly rent', 'Rooms, rent, electricity, deposits and move-outs in one place. Run one PG or several from the same login.', ext(PG_URL + 'signup', 'Create your account') + '<a class="btn btn-light" href="/contact.html?product=Apka%20PG#contact">Book a free demo</a>', PG_SHOT)
  + '    <section class="section"><div class="wrap"><h2>From the first deposit to the last refund</h2>' + groups([
   ('Rooms and tenants', ['Bed map by floor, with AC, sharing, bathroom and balcony', 'Add a tenant in four steps, with private ID photos', 'Shift beds, or book a bed for a future move-in', 'Bring your old tenant list in from Excel']),
   ('Rent and bills', ['Preview, then make the whole month’s bills together', 'Meter readings for each room, split between tenants', 'Numbered receipts to print or share on WhatsApp', 'Late fees and grace days set by you']),
@@ -280,7 +263,7 @@ page('apka-pg.html', 'Apka PG (आपका PG): PG and hostel rent management |
 
 page('retail-book.html', 'Retail Book: billing and GST software for clothing shops | A&amp;P Infotech',
  'Barcode billing, GST invoices, stock, khata and supplier purchases for clothing and textile shops in India. Works offline.',
- hero('p-retail', 'shop', 'Retail Book', 'For clothing and textile shops', 'Scan, bill, print. GST, stock and udhaar are done by the time the customer picks up the bag.', ext(RETAIL_URL + 'signup', 'Create your shop') + '<a class="btn btn-light" href="/?product=Retail%20Book#contact">Book a free demo</a>', RB_SHOT)
+ hero('p-retail', 'shop', 'Retail Book', 'For clothing and textile shops', 'Scan, bill, print. GST, stock and udhaar are done by the time the customer picks up the bag.', ext(RETAIL_URL + 'signup', 'Create your shop') + '<a class="btn btn-light" href="/contact.html?product=Retail%20Book#contact">Book a free demo</a>', RB_SHOT)
  + '    <section class="section"><div class="wrap"><h2>From the supplier’s bill to the customer’s bag</h2>' + groups([
   ('Billing', ['Barcode billing for pieces and metres', 'Cash, UPI, card, split payment or udhaar', 'A4 invoice or 80 mm receipt, or send it on WhatsApp', 'Hold a bill and serve the next customer']),
   ('Purchase and stock', ['Enter the supplier’s bill, then add it to stock', 'Barcode labels made and printed for you', 'Sizes, colours and HSN codes on every item', 'Low-stock and unsold-stock lists']),
@@ -291,7 +274,7 @@ page('retail-book.html', 'Retail Book: billing and GST software for clothing sho
 
 page('fbos.html', 'FBOS: café and restaurant billing, coming soon | A&amp;P Infotech',
  'FBOS is billing, stock and recipe costing software for cafés, bakeries and restaurants. It is coming soon from A&amp;P Infotech.',
- f'''{scene_top('p-fbos', 'cafe', 'FBOS is coming soon', 'For cafés, bakeries and restaurants', 'Billing at the counter, stock in the kitchen and the real cost of every plate, in one app that keeps working when the internet doesn’t. We are still building it.', '<a class="btn" href="/?product=FBOS#contact">Tell me when it launches</a><a class="btn btn-light" href="/#products">See what is live today</a>')}    <section class="section"><div class="wrap"><h2>What we are building</h2>''' + groups([
+ f'''{scene_top('p-fbos', 'cafe', 'FBOS is coming soon', 'For cafés, bakeries and restaurants', 'Billing at the counter, stock in the kitchen and the real cost of every plate, in one app that keeps working when the internet doesn’t. We are still building it.', '<a class="btn" href="/contact.html?product=FBOS#contact">Tell me when it launches</a><a class="btn btn-light" href="/#lobby">See what is live today</a>')}    <section class="section"><div class="wrap"><h2>What we are building</h2>''' + groups([
   ('Counter', ['Fast billing with GST', 'Tables, takeaway and delivery', 'UPI QR for the exact bill amount']),
   ('Kitchen', ['Recipes that know what one plate costs', 'Stock that goes down with every sale', 'Low-stock warnings before the rush'])]) + '</div></section>\n')
 
@@ -303,7 +286,7 @@ for fname, name in [('privacy.html', 'Privacy policy'), ('terms.html', 'Terms of
 page('404.html', 'Page not found | A&amp;P Infotech', 'Page not found.', '''    <section class="section"><div class="wrap prose"><h1>This page doesn’t exist</h1>
       <p class="body-lg">The link may be old or mistyped.</p><a class="btn" href="/">Go to the home page</a></div></section>''', noindex=True)
 
-pages = ['', 'dormbook.html', 'apka-pg.html', 'retail-book.html', 'fbos.html']
+pages = ['', 'contact.html', 'dormbook.html', 'apka-pg.html', 'retail-book.html', 'fbos.html']
 with open(os.path.join(OUT, 'sitemap.xml'), 'w') as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{SITE}/{p}</loc></url>\n' for p in pages) + '</urlset>\n')
 with open(os.path.join(OUT, 'robots.txt'), 'w') as f: f.write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
